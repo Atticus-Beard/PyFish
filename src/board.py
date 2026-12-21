@@ -177,6 +177,57 @@ class Board:
             if square in corner_flags:
                 setattr(self, corner_flags[square], False)
 
+    def _can_castle(self, start, end) -> bool:
+        row, col = start
+        end_row, end_col = end
+
+        piece = self.get_piece(start)
+
+        if piece not in ("wK", "bK"):
+            return False
+
+        if row != end_row or col != 4:
+            return False
+
+        color = piece[0]
+        opponent = "b" if color == "w" else "w"
+
+        kingside = end_col == 6
+        queenside = end_col == 2
+
+        if not(kingside or queenside):
+            return False
+
+        # Check castling rules
+        if color == "w":
+            allowed = self.wks if kingside else self.wqs
+        else:
+            allowed = self.bks if kingside else self.wqs
+
+        if not allowed:
+            return False
+
+        # Make sure the correct rook exists
+        rook_col = 7 if kingside else 0
+
+        if self.grid[row][rook_col] != f"{color}R":
+            return False
+
+        # Checks empty squares
+        squares = [5, 6] if kingside else [1, 2, 3]
+
+        for s in squares:
+            if self.grid[row][s] != "--":
+                return False
+
+        # King cannot castle pass through an attacked square
+        transit_col = 5 if kingside else 3
+
+        if self.is_square_attacked((row, transit_col), opponent):
+            return False
+
+        return True
+
     def is_valid_move(self, start, end) -> bool:
         """
         Check whether a move follows the movement rules of the piece being moved.
