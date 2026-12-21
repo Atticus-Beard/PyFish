@@ -46,22 +46,17 @@ class Board:
         start_row, start_col = start
         is_promotion = self.is_promotion_move(start, end)
 
+        # Toggle castling flags before modifying the grid
+        self._update_castling_rules(start, end)
+
         self.grid[row][col] = piece
         self.grid[start_row][start_col] = "--"
-        
+
         if is_promotion:
             color = piece[0]
             #valid_choices = {"Q", "R", "N", "B"}
             #chosen_piece = promotion_piece.upper() if promotion_piece.upper() in valid_choices else "Q"
             self.grid[row][col] = f"{color}Q"
-
-        if piece == "wK":
-            self.wks = False
-            self.wqs = False
-
-        elif piece == "bK":
-            self.bks = False
-            self.bqs = False
 
     def find_king(self, color):
         '''Takes in parameter color and returns tuple of where that king is.'''
@@ -160,6 +155,27 @@ class Board:
     def is_stalemate(self, color) -> bool:
         return not self.is_in_check(color) and not self.has_legal_move(color)
 
+    def _update_castling_rules(self, start, end):
+        piece = self.get_piece(start)
+
+        # King moves -> lose both rights for that color
+        if piece == "wK":
+            self.wks = self.wqs = False
+
+        elif piece == "bK":
+            self.bks = self.bqs = False
+
+        corner_flags = {
+            (7, 7): "wks",
+            (7, 0): "wqs",
+            (0, 7): "bks",
+            (0, 0): "bqs"
+        }
+
+        # Moving from a corner rook square or capturing on a corner rook square revokes that flag
+        for square in (start, end):
+            if square in corner_flags:
+                setattr(self, corner_flags[square], False)
 
     def is_valid_move(self, start, end) -> bool:
         """
