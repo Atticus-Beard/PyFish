@@ -1,3 +1,5 @@
+from html.parser import starttagopen
+
 from config import DIMENSION
 
 
@@ -42,21 +44,34 @@ class Board:
 
     def move(self, start, end):
         piece = self.get_piece(start)
-        row, col = end
+        end_row, end_col = end
         start_row, start_col = start
         is_promotion = self.is_promotion_move(start, end)
 
         # Toggle castling flags before modifying the grid
         self._update_castling_rules(start, end)
 
-        self.grid[row][col] = piece
+        self.grid[end_row][end_col] = piece
         self.grid[start_row][start_col] = "--"
+
+        if piece[1] == "K" and abs(end_col - start_col) == 2:
+            # Kingside: rook moves h-file to f-file
+            # Queenside: rook moves a-file to d-file
+            if end_col > start_col:
+                rook_start_col = 7
+                rook_end_col = 5
+            else:
+                rook_start_col = 0
+                rook_end_col = 3
+
+            self.grid[end_row][rook_end_col] = self.grid[end_row][rook_start_col]
+            self.grid[end_row][rook_start_col] = "--"
 
         if is_promotion:
             color = piece[0]
             #valid_choices = {"Q", "R", "N", "B"}
             #chosen_piece = promotion_piece.upper() if promotion_piece.upper() in valid_choices else "Q"
-            self.grid[row][col] = f"{color}Q"
+            self.grid[end_row][end_col] = f"{color}Q"
 
     def find_king(self, color):
         '''Takes in parameter color and returns tuple of where that king is.'''
@@ -111,23 +126,66 @@ class Board:
         end_row, end_col = end
 
         piece = self.grid[start_row][start_col]
+
         if piece == "--":
             return False
 
+        color = piece[0]
+
+        is_castling = (
+            piece[1] == "K"
+            and start_row == end_row
+            and abs(end_col - start_col) == 2
+        )
+
         # Piece-movement rules (no king-safety check here)
-        if not self.is_valid_move(start, end):
+        if is_castling:
+            if not self._can_castle(start, end):
+                return False
+        elif not self.is_valid_move(start, end):
             return False
 
-        color = piece[0]
         captured = self.grid[end_row][end_col]
+
+        old_rights = (
+            self.wks,
+            self.wqs,
+            self.bks,
+            self.bqs
+        )
+
+        # Save rook position if castling
+        if is_castling:
+            rook_start_col = 7 if end_col == 6 else 0
+            rook_end_col = 5 if end_col == 6 else 3
+            rook_piece = self.grid[start_row][rook_start_col]
 
         # Simulate the move
         self.move(start, end)
+
+        # Checks king safety
         leaves_king_in_check = self.is_in_check(color)
 
         # Undo the move
         self.grid[start_row][start_col] = piece
         self.grid[end_row][end_col] = captured
+
+        # Undo rook movement
+        if is_castling:
+            # noinspection unbound-local-variable
+            self.grid[start_row][rook_start_col] = rook_piece
+
+            # noinspection unbound-local-variable
+            self.grid[start_row][rook_end_col] = "--"
+
+
+        # Restore castling rights
+        (
+            self.wks,
+            self.wqs,
+            self.bks,
+            self.bqs
+        ) = old_rights
 
         return not leaves_king_in_check
 
