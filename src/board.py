@@ -1,5 +1,3 @@
-from html.parser import starttagopen
-
 from config import DIMENSION
 
 
